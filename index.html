@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lost Meridian — prototype</title>
+<style>
+  :root{
+    --bg:#05060d;
+    --panel:rgba(12,14,26,0.86);
+    --ink:#d8cfb4;
+    --ink-dim:#9a8f76;
+    --accent:#8fd0ff;
+    --amber:#e6b45a;
+    --red:#ff6a6a;
+    --moon:#cdd6ff;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; margin:0; }
+  body{
+    background:
+      radial-gradient(1200px 700px at 75% -10%, rgba(40,50,90,0.45), transparent 60%),
+      radial-gradient(900px 600px at 15% 110%, rgba(20,25,60,0.5), transparent 60%),
+      var(--bg);
+    color:var(--ink);
+    font-family:Georgia, 'Times New Roman', serif;
+    display:flex; flex-direction:column; align-items:center;
+    padding:18px;
+    min-height:100vh;
+  }
+  #stars{ position:fixed; inset:0; pointer-events:none; opacity:.7;
+    background-image:
+      radial-gradient(1px 1px at 12% 22%, var(--moon), transparent 100%),
+      radial-gradient(1px 1px at 34% 8%, var(--moon), transparent 100%),
+      radial-gradient(1.5px 1.5px at 58% 30%, var(--accent), transparent 100%),
+      radial-gradient(1px 1px at 71% 14%, var(--moon), transparent 100%),
+      radial-gradient(1px 1px at 86% 40%, var(--moon), transparent 100%),
+      radial-gradient(1px 1px at 22% 62%, var(--accent), transparent 100%),
+      radial-gradient(1.5px 1.5px at 45% 78%, var(--moon), transparent 100%),
+      radial-gradient(1px 1px at 66% 66%, var(--moon), transparent 100%),
+      radial-gradient(1px 1px at 90% 82%, var(--moon), transparent 100%);
+  }
+  #app{
+    position:relative; z-index:1;
+    width:min(720px, 100%);
+    display:flex; flex-direction:column; gap:12px;
+  }
+  header{
+    display:flex; align-items:baseline; justify-content:space-between; gap:10px;
+    padding:10px 14px; background:var(--panel);
+    border:1px solid rgba(143,208,255,0.14); border-radius:10px;
+    font-family:'Courier New', monospace; font-size:12px; color:var(--ink-dim);
+    flex-wrap:wrap;
+  }
+  header .title{ font-size:14px; letter-spacing:2px; color:var(--ink); }
+  header .title b{ color:var(--amber); font-weight:normal; }
+  .hud-right{ display:flex; gap:14px; align-items:center; white-space:nowrap; flex-wrap:wrap; }
+  #clock{ color:var(--ink-dim); }
+  #clock.six{ color:var(--amber); animation:pulse 1.6s infinite; }
+  @keyframes pulse{ 0%,100%{ text-shadow:0 0 0 transparent; } 50%{ text-shadow:0 0 12px var(--amber); } }
+  #scene-label{ color:var(--accent); }
+  #restart{ background:none; border:1px solid rgba(143,208,255,0.25); color:var(--ink-dim);
+    border-radius:6px; cursor:pointer; font-family:inherit; padding:1px 8px; }
+  #restart:hover{ color:var(--ink); border-color:var(--accent); }
+
+  #journal-toggle{ background:none; border:none; color:var(--ink-dim); cursor:pointer;
+    font-family:inherit; text-decoration:underline; }
+  #journal{ display:none; background:var(--panel); border:1px solid rgba(143,208,255,0.14);
+    border-radius:10px; padding:10px 14px; font-size:13px; color:var(--ink-dim); }
+  #journal.open{ display:block; }
+  #journal h3{ margin:0 0 6px; font-size:11px; letter-spacing:2px; color:var(--accent);
+    font-family:'Courier New', monospace; font-weight:normal; }
+  #journal ul{ margin:0; padding-left:18px; }
+  #journal li{ margin:4px 0; line-height:1.35; }
+
+  #stage{
+    background:var(--panel); border:1px solid rgba(143,208,255,0.14); border-radius:12px;
+    padding:22px 24px; min-height:320px; max-height:58vh; overflow-y:auto;
+    line-height:1.62; font-size:17px;
+  }
+  #stage p{ margin:0 0 14px; white-space:pre-wrap; }
+  #stage p:last-child{ margin-bottom:0; }
+  #stage .loop-intro{ color:var(--accent); }
+  #stage .loop-log{ border-top:1px dashed rgba(143,208,255,0.2); margin-top:12px; padding-top:8px; }
+  #stage .loop-log p{ margin:0 0 8px; color:var(--ink-dim); font-size:15px; }
+  #stage .loop-status{ margin-top:12px; font-family:'Courier New', monospace; font-size:13px;
+    color:var(--moon); line-height:1.5; }
+  #stage .loop-status .moon{ color:var(--amber); }
+  #stage .void{ color:var(--red); letter-spacing:3px; text-align:center; }
+  #stage .reveal{ color:var(--accent); }
+
+  #choices{ display:flex; flex-direction:column; gap:8px; }
+  button.choice{
+    background:rgba(20,23,40,0.9); color:var(--ink);
+    border:1px solid rgba(143,208,255,0.22); border-radius:9px;
+    padding:12px 16px; text-align:left; font-family:inherit; font-size:16px; cursor:pointer;
+    transition:border-color .15s, background .15s, transform .05s;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  button.choice:hover{ border-color:var(--accent); background:rgba(30,36,60,0.95); }
+  button.choice:active{ transform:translateY(1px); }
+  button.choice.alt{ color:var(--amber); }
+  button.choice:disabled{ opacity:.4; cursor:default; }
+  #restart, #journal-toggle{ -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+  .dir-row{ display:flex; gap:8px; }
+  .dir-row .choice{ flex:1; text-align:center; }
+  .note-wrap{ display:flex; gap:8px; }
+  .note-wrap input{ flex:1; background:rgba(20,23,40,0.9); border:1px solid rgba(143,208,255,0.22);
+    color:var(--ink); border-radius:9px; padding:12px 14px; font-family:'Courier New', monospace;
+    font-size:14px; }
+  .note-wrap input:focus{ outline:none; border-color:var(--accent); }
+  .note-wrap .choice{ white-space:nowrap; }
+  #hint{ text-align:center; color:var(--ink-dim); font-family:'Courier New', monospace;
+    font-size:11px; opacity:.8; }
+
+  @media (max-width:600px){
+    body{ padding:10px; }
+    #app{ gap:10px; }
+    header{ font-size:11px; gap:6px; }
+    .hud-right{ gap:8px; }
+    #stage{ font-size:15px; padding:16px; max-height:52vh; line-height:1.55; }
+    button.choice{ font-size:15px; padding:13px 14px; min-height:44px; }
+    .dir-row{ flex-direction:column; }
+    .note-wrap{ flex-direction:column; }
+    .note-wrap input{ font-size:16px; padding:13px 14px; }
+    #hint{ font-size:10px; }
+  }
+</style>
+</head>
+<body>
+<div id="stars"></div>
+<div id="app">
+  <header>
+    <span class="title">THE <b>LOST</b> MERIDIAN</span>
+    <span class="hud-right">
+      <span id="clock">—</span>
+      <span id="scene-label">—</span>
+      <span id="clue-count">0 clues</span>
+      <button id="journal-toggle">case notes</button>
+      <button id="restart" title="restart">↻</button>
+    </span>
+  </header>
+  <div id="journal"><h3>CASE NOTES</h3><ul id="journal-list"></ul></div>
+  <div id="stage"></div>
+  <div id="choices"></div>
+  <div id="hint">click the text to skip · in the loop, type what you notice to break free</div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+// ---------------- state ----------------
+const state = {
+  scene: '', label: '', time: '',
+  flags: new Set(), clues: [],
+  loop: 1, move: 0, notes: [], seen: {}, anomalies: [], solved: false, released: false,
+  bartenderPresses: 0,
+};
+let journalOpen = false;
+let typeInterval = null;
+let skipFn = null;
+
+function flag(f){ state.flags.add(f); }
+function has(f){ return state.flags.has(f); }
+function clue(t){ if(!state.clues.includes(t)) state.clues.push(t); }
+
+// ---------------- content ----------------
+const scenes = {
+  cold_open: {
+    label: 'Deep Hollow — spring 1865',
+    time: '',
+    text: `Deep Hollow, Missouri — spring of 1865.
+
+The war is over. You came home to a house that was never yours, to a wife and a boy who eat whatever you can bring. Tonight the pantry is empty and the debt is not.
+
+A knock. A man from Argus Freight Company, holding a crate sealed with wax and iron, the size of a small trunk.
+
+"Run this to the Meridian receptacle. Never open it. You'll be paid in full when it's done."
+
+Paid in full. That is the only arithmetic that matters anymore.`,
+    choices: [
+      { text: "Take the job.", next: 'lantern', effects: () => flag('took_job') },
+      { text: "Ask what's inside.", next: 'ask_reply', effects: () => flag('asked_inside') },
+      { text: "Reject the job. Walk away.", next: 'reject' },
+    ],
+  },
+
+  ask_reply: {
+    label: 'Deep Hollow — spring 1865',
+    time: '',
+    text: `The Argus man hesitates, then shakes his head.
+
+"Never open it. That's all I'm paid to say."
+
+He sets the crate at your feet and the offer hanging in the air. Paid in full. Your family eats. There is nothing else to ask.`,
+    onEnter(){ clue("Argus will not say what is in the crate."); },
+    choices: [
+      { text: "Take the job.", next: 'lantern' },
+      { text: "Reject the job. Walk away.", next: 'reject' },
+    ],
+  },
+
+  reject: {
+    label: 'Deep Hollow — six months later',
+    time: '',
+    text: `You send the Argus man away.
+
+Six months later, the house is quieter. The debt did not care that you said no. The pantry did not fill itself, and there are only so many things a man can sell before there is nothing left but himself.
+
+Your wife does not speak of it. Your boy has stopped asking when supper will be ready.
+
+Some nights, at 6:06, you see lights far off on the west road — and you wonder, the way a starving man wonders about everything, whether you made the only choice you had left.
+
+You did. And it wasn't enough.`,
+    choices: [ { text: "Play again.", next: 'restart' } ],
+  },
+
+  lantern: {
+    label: 'The Lantern — a waystation, night',
+    time: '6:06 PM',
+    text: `The waystation. A bar called The Lantern, warm and low. You nurse one drink you can't afford, the crate at your feet.
+
+The bartender squints at the Argus mark. "Argus, eh? Funny. Six years back, a fella came through on this same route. Worked for a company called Argosy Cartage. Same kind of crate. Told him never to open it, I'd wager."
+
+He catches himself, wipes the bar. "Forget I said it."
+
+You do not sleep that night.
+
+At 6:06, from the edge of town: a low hum, and lights far off, like a storm that never breaks.`,
+    choices: [
+      { text: "Press him: \"What happened to that man?\"", next: 'bartender_reply' },
+      { text: "Let it go. Ride out at dawn.", next: 'day2' },
+    ],
+  },
+
+  bartender_reply: {
+    label: 'The Lantern — a waystation, night',
+    time: '6:06 PM',
+    text: `He leans in and lowers his voice.
+
+"Took the west road. Never come back. Company changed its name after — Argosy to Argus, or the other way round. Folk said he opened the crate."
+
+He straightens up. "Like I said. Forget it."`,
+    onEnter(){ clue("Six years ago a courier took this route for Argosy Cartage and never came back. They said he opened the crate."); },
+    choices: [
+      { text: "Press him again.", next: 'press_bartender', effects: () => { state.bartenderPresses = 1; } },
+      { text: "Let it go. Ride on.", next: 'day2' },
+    ],
+  },
+
+  press_bartender: {
+    label: 'The Lantern — a waystation, night',
+    time: '',
+    instant: true,
+    text(s){
+      const n = s.bartenderPresses;
+      if (n >= 36){
+        return "You press once more — and the bartender's face changes. The tired, gossipy man is gone. Beneath it is someone else entirely: patient, old, and not at all surprised.\n\n\"Thirty-six times,\" he says, softly. \"Most men give up at three.\"\n\nHe sets down the rag. \"I'm the man you work for. Argus. Come with me to the back room. There's something I want to show a courier with that much persistence.\"";
+      }
+      let t = "\"...\"";
+      if (n >= 30) t += "\n\nThirty presses. His face has not changed. The lamplight has not flickered. You are suddenly aware that you are the only thing in this room still trying.";
+      else if (n >= 24) t += "\n\nHe holds your gaze without blinking. The bar has gone very quiet.";
+      else if (n >= 18) t += "\n\nHe does not look away. He does not look down. He only waits.";
+      else if (n >= 12) t += "\n\nHis hands have stopped wiping the bar. They simply rest there.";
+      else if (n >= 6) t += "\n\nThe silence stretches. Somewhere, a clock you cannot see is counting.";
+      return t;
+    },
+    choices(s){
+      if (s.bartenderPresses >= 36){
+        return [ { text: "Follow him into the back room.", next: 'backroom' } ];
+      }
+      return [
+        { text: "Press him again.", next: 'press_bartender', effects: () => { state.bartenderPresses += 1; } },
+        { text: "Give up. Ride on.", next: 'day2' },
+      ];
+    },
+  },
+
+  backroom: {
+    label: 'The Lantern — the back room',
+    time: '',
+    text: `He walks you past the barrels, through a door you never noticed, into a windowless room with a single chair.
+
+"You wanted to know what happened to the last man who asked too many questions," he says. "Now you find out for yourself."
+
+The floor is not a floor. It gives — and you are falling, not far, into a hole in the earth, dark and close, its walls too smooth to climb.
+
+The boss looks down at you, a silhouette against the lamplight.
+
+"Thirty-six times," he says. "That isn't curiosity. That's a man who won't stop. Men like that are useful — or they're buried."
+
+A lid scrapes over the hole.
+
+The lamplight narrows to a sliver.
+
+The sliver goes out.
+
+After that, for a long time, there is only the dark — and the distant 6:06 hum you will never hear from above ground again.`,
+    choices: [ { text: "Play again.", next: 'restart' } ],
+  },
+
+  day2: {
+    label: 'The West Road — Day 2',
+    time: '6:06 PM',
+    text: `The west road. Empty country, a sky too big for one moon.
+
+By a cold camp at dusk you find it: a name carved into a fence post — a single letter, Z, cut deep, then scratched over, as if someone tried to erase it.
+
+The crate sits beside you. It has not moved. It has not made a sound. It is waiting.
+
+At 6:06 the hum returns, closer now — and beneath it, almost, a voice.`,
+    onEnter(){ clue("A fence post carved with a single letter: Z."); },
+    choices: [
+      { text: "Peek into the crate.", next: 'peek' },
+      { text: "Leave it sealed. Ride on.", next: 'day3' },
+    ],
+  },
+
+  peek: {
+    label: '—',
+    time: '6:06 PM',
+    text: `You lift the lid.
+
+What is inside does not enter through your eyes. It pours in — geometry that was never meant for a human mind, a sky with too many moons, a sound like the end of every road.
+
+You do not scream. There is no one left to scream.
+
+After a while, you stop responding. Somewhere, a loop of directions turns without you.
+
+— YOU ARE STUCK IN THE VOID —`,
+    choices: [ { text: "Play again.", next: 'restart' } ],
+  },
+
+  day3: {
+    label: 'The West Road — Day 3',
+    time: '6:06 PM',
+    text: `Third day. The horse has begun to pull right — always right — as if the road itself leans that way.
+
+In the grass by the trail: a broken lantern, rusted shut, and a man's boot, six years in the weather, pointing back the way you came.
+
+At 6:06 the lights are close enough now that the horse screams. In them you almost make out a shape — small, and vast, and looking straight at you.`,
+    onEnter(){ clue("A broken lantern and a single boot, pointing back the way you came."); },
+    choices: [ { text: "Ride on.", next: 'fork' } ],
+  },
+
+  fork: {
+    label: 'The Fork',
+    time: '6:06 PM',
+    text: `The road splits. Left, the old trail. Right, a wagon track you've never seen on any map.
+
+The horse turns right — not a choice, but a decision made for you. It has never done this.
+
+In the distance, 6:06 hangs in the air like a held breath.`,
+    choices: [
+      { text: "Let the horse go right.", next: 'clearing', effects: () => flag('went_right') },
+      { text: "Seize the reins — force it LEFT.", next: 'loop', className: 'alt' },
+    ],
+  },
+
+  clearing: {
+    label: 'The Clearing',
+    time: '',
+    text(s) {
+      let t = `The right fork ends in a clearing. In its center: a low stone receptacle, older than anything man ever built, shaped to receive exactly what you carry.
+
+You set the crate down. Your hands move on their own. The seal breaks without a sound.
+
+The last piece slots into the stone.
+
+Every light dies — sun, moon, stars, all of it snuffed at once. In the dark, overhead, a glow ignites: a ship, vast and quiet, unclamping itself from the sky.
+
+And then they are in your head. Not words — images. A world with two moons. A fall. A shattering into six pieces. Six hands over six years carrying pieces home.
+
+A man named Zeb, standing exactly where you stand — reaching for a lever instead of a handshake — and the road folding around him like a jaw.`;
+      if (has('zeb_knowledge')) t += "\n\nYou already know this. You heard his scream. You chose to understand.";
+      else if (has('disoriented')) t += "\n\nYour head pounds. There was a road, and a loop, and something you failed to name. You understand only half of this.";
+      else t += "\n\nYou understand only what they show you. There is more you never learned.";
+      t += "\n\nThey are going home. And now the choice is yours.";
+      return t;
+    },
+    choices: [
+      { text: "Let them go home.", next: 'ending_let_leave' },
+      { text: "Take their technology for yourself.", next: 'ending_enslave' },
+      { text: "Break the cycle.", next: 'ending_break_cycle', requires: () => has('zeb_knowledge') },
+    ],
+  },
+
+  ending_let_leave: {
+    label: 'Epilogue',
+    time: '',
+    text: `The ship drinks the last of the light and rises. For one moment the sky shows you everything it has been hiding, and then it is only a sky again.
+
+You ride home. Argus pays in full. Your family eats.
+
+For the rest of your life, at 6:06, you look up. The road never forks for you again.
+
+That is the whole of it.`,
+    choices: [ { text: "Play again.", next: 'restart' } ],
+  },
+
+  ending_enslave: {
+    label: 'Epilogue',
+    time: '',
+    text: `You reach, not for a handshake, but for the lever Zeb reached for six years ago.
+
+They cannot fight. That was never the point. They give you everything — and the giving is effortless, because it has happened before, to another man, in this exact clearing.
+
+You go home rich. Your family eats. You build Argus into something vast.
+
+At 6:06, sometimes, you hear a scream on the road — and you check that your own hands are still yours.`,
+    choices: [ { text: "Play again.", next: 'restart' } ],
+  },
+
+  ending_break_cycle: {
+    label: 'Epilogue',
+    time: '',
+    text: `You understand — the six pieces, the six years, the 6:06, the six chances on the road. It was never a trap. It was a pattern, and patterns can be ended.
+
+You don't take. You don't seize. You choose differently than Zeb.
+
+The road unfolds. A man steps out of it — six years older, screaming stopped, blinking in the real light. Zeb.
+
+The ship rises, six pieces whole. As it goes, they leave you something — small, fair, enough. A gift, not a payment.
+
+You go home. Your family eats. Two moons show you the way in your dreams, and nothing loops anymore.`,
+    choices: [ { text: "Play again.", next: 'restart' } ],
+  },
+};
+
+const FILLERS = [
+  "The road curves through the dark. Nothing changes.",
+  "A fence post leans by the track. The same fence post.",
+  "Your wheel creaks — the same creak, on the same stone.",
+  "A cold wind crosses the road, and then nothing.",
+  "The horse's hooves fall in the same rhythm, over and over.",
+  "A bend ahead. You take it. There is another bend.",
+];
+
+const ANOMALIES = [
+  { id:'two_moons', label:"two moons",
+    match:/two moons|2 moons|second moon|another moon|extra moon|double moon|\bmoons\b/i,
+    seen: () => state.loop >= 2,
+    feedback:"You are certain now: two moons hang in the sky. This is not your sky." },
+  { id:'same_deer', label:"the same deer",
+    match:/\b(deer|stag|buck)\b/i,
+    seen: () => state.seen.deer,
+    feedback:"The deer runs the same line, the same stride — as if the world is replayed." },
+  { id:'scream', label:"the scream",
+    match:/\b(scream|screamed|shout|shouted|cry|cries|yell|wail|voice)\b/i,
+    seen: () => state.seen.scream,
+    feedback:"A man screamed. You felt it in your teeth. There is no one here." },
+];
+
+// ---------------- render ----------------
+function moonLine(){
+  if (state.loop >= 4) return "Two moons, steady and undeniable.";
+  if (state.loop === 3) return "Two moons now. You cannot unsee it.";
+  if (state.loop === 2) return "One moon... and, for a flicker, a second.";
+  return "One moon overhead.";
+}
+
+function renderScene(id){
+  const sc = scenes[id];
+  state.scene = id;
+  state.label = sc.label;
+  state.time = sc.time || '';
+  if (sc.onEnter) sc.onEnter();
+  updateHUD();
+  const txt = typeof sc.text === 'function' ? sc.text(state) : sc.text;
+  const rawChoices = typeof sc.choices === 'function' ? sc.choices(state) : (sc.choices || []);
+  const choices = rawChoices.filter(c => !c.requires || c.requires(state));
+  $('choices').innerHTML = '';
+  if (sc.instant){ instantText($('stage'), txt, () => showChoices(choices)); }
+  else { typeText($('stage'), txt, () => showChoices(choices)); }
+}
+
+function instantText(target, text, done){
+  clearInterval(typeInterval);
+  skipFn = null;
+  target.innerHTML = '';
+  text.split(/\n\n+/).map(p => p.trim()).filter(Boolean).forEach(p => {
+    const d = document.createElement('p');
+    d.textContent = p;
+    target.appendChild(d);
+  });
+  if (done) done();
+}
+
+function showChoices(choices){
+  const box = $('choices');
+  box.innerHTML = '';
+  choices.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'choice' + (c.className ? ' ' + c.className : '');
+    b.textContent = c.text;
+    b.onclick = () => { if (c.effects) c.effects(); navigate(c.next); };
+    box.appendChild(b);
+  });
+}
+
+function navigate(next){
+  if (next === 'restart'){ location.reload(); return; }
+  if (next === 'loop'){ enterLoop(); return; }
+  renderScene(next);
+}
+
+// ---------------- typewriter ----------------
+function typeText(target, text, done){
+  clearInterval(typeInterval);
+  skipFn = null;
+  target.innerHTML = '';
+  const paras = text.split(/\n\n+/).map(p => p.trim()).filter(Boolean);
+  let pi = 0, ci = 0, cur = null;
+  function full(){
+    clearInterval(typeInterval);
+    skipFn = null;
+    target.innerHTML = '';
+    paras.forEach(p => { const d = document.createElement('p'); d.textContent = p; target.appendChild(d); });
+    if (done) done();
+  }
+  skipFn = full;
+  function tick(){
+    if (pi >= paras.length){ clearInterval(typeInterval); skipFn = null; if (done) done(); return; }
+    if (!cur){ cur = document.createElement('p'); target.appendChild(cur); }
+    if (ci < paras[pi].length){ cur.textContent += paras[pi][ci]; ci++; }
+    else { pi++; ci = 0; cur = null; }
+    target.scrollTop = target.scrollHeight;
+  }
+  typeInterval = setInterval(tick, 9);
+}
+
+$('stage').addEventListener('click', () => { if (skipFn) skipFn(); });
+
+// ---------------- loop ----------------
+function enterLoop(){
+  state.scene = 'loop';
+  state.label = 'The Loop';
+  state.time = '6:06 PM';
+  state.loop = 1;
+  state.move = 0;
+  state.seen = { deer:false, scream:false };
+  state.notes = [];
+  state.anomalies = [];
+  state.solved = false;
+  state.released = false;
+  updateHUD();
+
+  const stage = $('stage');
+  stage.innerHTML = '';
+  const intro = document.createElement('p');
+  intro.className = 'loop-intro';
+  intro.textContent = "You wrench the horse left.\n\nThe road unwinds... and unwinds. The light does not change. It is 6:06 forever here.\n\nYou ride, and the road returns you to the same mile. Choose a way. Watch. Note what repeats.";
+  stage.appendChild(intro);
+
+  const log = document.createElement('div');
+  log.className = 'loop-log';
+  log.id = 'loop-log';
+  stage.appendChild(log);
+
+  const status = document.createElement('div');
+  status.className = 'loop-status';
+  status.id = 'loop-status';
+  stage.appendChild(status);
+
+  updateLoopStatus();
+  renderLoopChoices();
+}
+
+function logLine(t){
+  const log = $('loop-log');
+  const p = document.createElement('p');
+  p.textContent = t;
+  log.appendChild(p);
+  log.scrollTop = log.scrollHeight;
+}
+
+function updateLoopStatus(){
+  const el = $('loop-status');
+  if (!el) return;
+  const obs = state.anomalies.map(id => {
+    const a = ANOMALIES.find(x => x.id === id);
+    return a ? a.label : id;
+  });
+  const n = state.notes.length;
+  el.innerHTML =
+    "<div><span class='moon'>" + moonLine() + "</span></div>" +
+    "<div>You have ridden this mile " + state.loop + " time" + (state.loop === 1 ? '' : 's') + ".</div>" +
+    "<div>OBSERVED: " + (obs.length ? obs.join(" · ") : "—") + "</div>" +
+    "<div>NOTED: " + (n ? n + " note" + (n === 1 ? '' : 's') : "—") + "</div>";
+}
+
+function renderLoopChoices(){
+  const box = $('choices');
+  box.innerHTML = '';
+  if (state.solved || state.released) return;
+
+  const row = document.createElement('div');
+  row.className = 'dir-row';
+  [ ['Turn LEFT.', 'left'], ['Go STRAIGHT.', 'straight'], ['Turn RIGHT.', 'right'] ].forEach(d => {
+    const b = document.createElement('button');
+    b.className = 'choice';
+    b.textContent = d[0];
+    b.onclick = () => chooseDirection(d[1]);
+    row.appendChild(b);
+  });
+  box.appendChild(row);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'note-wrap';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.id = 'note-input';
+  input.placeholder = 'Note what you notice — e.g. "two moons"';
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitNote(); });
+  const btn = document.createElement('button');
+  btn.className = 'choice';
+  btn.textContent = 'Note it';
+  btn.onclick = submitNote;
+  wrap.appendChild(input);
+  wrap.appendChild(btn);
+  box.appendChild(wrap);
+}
+
+function chooseDirection(dir){
+  if (state.solved || state.released) return;
+  state.move++;
+  if (state.move > 15){
+    state.loop++;
+    if (state.loop > 6){ releaseLoop(); return; }
+    state.move = 1;
+    logLine("— the road bends, and begins again —");
+  }
+  const m = state.move;
+  if (m === 4) state.seen.deer = true;
+  if (m === 12) state.seen.scream = true;
+  let line;
+  if (m === 4) line = "A deer crosses the road ahead — the same line, the same stride.";
+  else if (m === 7) line = "A flock of birds passes overhead — the same birds, the same wingbeats.";
+  else if (m === 12) line = "A scream. Close. No one there.";
+  else line = FILLERS[Math.floor(Math.random() * FILLERS.length)];
+  const dirWord = dir === 'straight' ? 'Go straight' : 'Turn ' + dir;
+  const num = state.loop >= 2 ? "[" + m + "] " : "";
+  logLine(num + dirWord + " — " + line);
+  updateLoopStatus();
+  const inp = $('note-input');
+  if (inp) inp.focus();
+}
+
+function submitNote(){
+  if (state.solved || state.released) return;
+  const input = $('note-input');
+  const text = (input.value || '').trim();
+  if (!text) return;
+  input.value = '';
+  state.notes.push(text);
+
+  let hit = null;
+  for (const a of ANOMALIES){
+    if (a.match.test(text)){ hit = a; break; }
+  }
+  if (hit){
+    if (state.anomalies.includes(hit.id)){
+      logLine("You already noted that.");
+    } else if (hit.seen && !hit.seen()){
+      logLine("You note it down — but you haven't seen that yet. Keep watching.");
+    } else {
+      state.anomalies.push(hit.id);
+      logLine("You note it: " + hit.feedback);
+    }
+  } else {
+    logLine("You note: \u201C" + text + "\u201D — nothing comes of it.");
+  }
+
+  updateLoopStatus();
+  if (state.anomalies.length >= 3){ solveLoop(); return; }
+  renderLoopChoices();
+  const inp = $('note-input');
+  if (inp) inp.focus();
+}
+
+function solveLoop(){
+  state.solved = true;
+  flag('zeb_knowledge');
+  logLine("The road shudders. The illusion tears like old canvas.");
+  logLine("The second moon was real. The deer was a memory. The scream was a man named Zeb — six years gone, still here, still screaming.");
+  logLine("You understand, now, what waits at the end of the right fork. And you understand that a man once stood where you will stand, and reached for the wrong thing.");
+  $('choices').innerHTML = '';
+  setTimeout(() => renderScene('clearing'), 1600);
+}
+
+function releaseLoop(){
+  state.released = true;
+  flag('disoriented');
+  logLine("On the sixth time around, the grip loosens. Whatever held the road closed decides you are not worth the keeping.");
+  logLine("The world snaps back. You are on the right fork, disoriented, your head pounding with a light that will not leave.");
+  logLine("You never learned what screamed. You ride on anyway.");
+  $('choices').innerHTML = '';
+  setTimeout(() => renderScene('clearing'), 1600);
+}
+
+// ---------------- HUD ----------------
+function updateHUD(){
+  $('scene-label').textContent = state.label || '—';
+  $('clock').textContent = state.time || '—';
+  $('clock').classList.toggle('six', state.time === '6:06 PM');
+  const n = state.clues.length;
+  $('clue-count').textContent = n + ' clue' + (n === 1 ? '' : 's');
+  renderJournal();
+}
+
+function renderJournal(){
+  const list = $('journal-list');
+  list.innerHTML = '';
+  state.clues.forEach(c => {
+    const li = document.createElement('li');
+    li.textContent = c;
+    list.appendChild(li);
+  });
+  $('journal').classList.toggle('open', journalOpen);
+}
+
+$('journal-toggle').addEventListener('click', () => { journalOpen = !journalOpen; renderJournal(); });
+$('restart').addEventListener('click', () => location.reload());
+
+// ---------------- start ----------------
+renderScene('cold_open');
+</script>
+</body>
+</html>
